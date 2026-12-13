@@ -231,6 +231,17 @@ void main() {
       verify(() => room.join(any(), any(), microphone: true, camera: true)).called(1);
     });
 
+    test('a failure answering at start is reported, not thrown', () async {
+      ui.active = [NativeCall(callUuid: _uuid, accepted: true, push: CallPush.parse(pushData()))];
+      final calls = PiShiftCalls(answer: (_) async => throw StateError('offline'), decline: (_) async {}, ui: ui);
+      final error = calls.errors.first;
+
+      await calls.start();
+
+      expect(await error, isA<StateError>());
+      expect(ui.ended, [_uuid]);
+    });
+
     test('the backend refusing ends the native call and reports the error', () async {
       final calls = PiShiftCalls(
         answer: (_) async => throw StateError('already answered'),

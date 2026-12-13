@@ -94,7 +94,11 @@ class PiShiftCalls {
     _actions ??= _ui.actions.listen(_onAction);
     for (final call in await _ui.activeCalls()) {
       if (call.accepted && _current?.callUuid != call.callUuid) {
-        await _accept(call.callUuid, call.push);
+        try {
+          await _accept(call.callUuid, call.push);
+        } catch (error) {
+          if (!_errors.isClosed) _errors.add(error);
+        }
       }
     }
   }
