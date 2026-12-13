@@ -44,8 +44,9 @@ class PiShiftCallScreen extends StatefulWidget {
   State<PiShiftCallScreen> createState() => _PiShiftCallScreenState();
 }
 
-class _PiShiftCallScreenState extends State<PiShiftCallScreen> {
+class _PiShiftCallScreenState extends State<PiShiftCallScreen> with WidgetsBindingObserver {
   StreamSubscription<CallStatus>? _status;
+  StreamSubscription<bool>? _microphone;
   Timer? _ticker;
   Timer? _closer;
   DateTime? _connectedAt;
@@ -57,7 +58,17 @@ class _PiShiftCallScreenState extends State<PiShiftCallScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _attach();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Back on screen (e.g. after answering on the lock screen): the permission
+    // prompt can show now, so try the microphone again.
+    if (state == AppLifecycleState.resumed && call.microphoneFailed && !call.isOver) {
+      _run(call.retryMicrophone);
+    }
   }
 
   @override
@@ -79,6 +90,9 @@ class _PiShiftCallScreenState extends State<PiShiftCallScreen> {
       if (status == CallStatus.connected) _startClock();
       if (mounted) setState(() {});
     });
+    _microphone = current.microphoneFailedChanges.listen((_) {
+      if (mounted) setState(() {});
+    });
     current.ended.then((end) {
       // Ignore a call this screen no longer shows.
       if (!identical(current, call)) return;
@@ -93,6 +107,8 @@ class _PiShiftCallScreenState extends State<PiShiftCallScreen> {
   void _detach() {
     _status?.cancel();
     _status = null;
+    _microphone?.cancel();
+    _microphone = null;
     _ticker?.cancel();
     _ticker = null;
     _closer?.cancel();
@@ -108,6 +124,7 @@ class _PiShiftCallScreenState extends State<PiShiftCallScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _detach();
     super.dispose();
   }
@@ -123,86 +140,133 @@ class _PiShiftCallScreenState extends State<PiShiftCallScreen> {
       value: dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
       child: Material(
         color: theme.backgroundColor,
-        child: StreamBuilder<List<LiveParticipant>>(
-          stream: call.room.participants,
-          initialData: call.room.currentParticipants,
-          builder: (context, snapshot) {
-            final people = snapshot.data ?? const <LiveParticipant>[];
-            final me = people.where((p) => p.isLocal).firstOrNull;
-            final peer = people.where((p) => !p.isLocal).firstOrNull;
+        child: _withMicrophoneBanner(
+          theme,
+          texts,
+          StreamBuilder<List<LiveParticipant>>(
+            stream: call.room.participants,
+            initialData: call.room.currentParticipants,
+            builder: (context, snapshot) {
+              final people = snapshot.data ?? const <LiveParticipant>[];
+              final me = people.where((p) => p.isLocal).firstOrNull;
+              final peer = people.where((p) => !p.isLocal).firstOrNull;
 
-            final end = _end;
-            if (end != null) {
-              return CallEndedView(
-                name: call.peerName,
-                text: texts.endedText(end),
-                duration: _connectedAt == null ? null : _talked,
-                theme: theme,
-                avatar: avatar,
-              );
-            }
-
-            if (call.status == CallStatus.ringing) {
-              return OutgoingCallView(
-                name: call.peerName,
-                status: texts.calling,
-                local: call.video ? me : null,
-                muted: call.muted,
-                speakerOn: call.speakerOn,
-                onMute: () => _run(() => call.setMuted(!call.muted)),
-                onSpeaker: () => _run(() => call.setSpeakerOn(!call.speakerOn)),
-                onEnd: () => _run(call.hangUp),
-                theme: theme,
-                texts: texts,
-                avatar: avatar,
-              );
-            }
-
-            return StreamBuilder<LiveConnectionState>(
-              stream: call.room.connectionState,
-              initialData: call.room.currentConnectionState,
-              builder: (context, connection) {
-                final status = connection.data == LiveConnectionState.reconnecting
-                    ? texts.reconnecting
-                    : call.status == CallStatus.connected
-                    ? PiShiftCallTexts.duration(_talked)
-                    : texts.connecting;
-
-                if (call.video) {
-                  return VideoCallView(
-                    name: call.peerName,
-                    status: status,
-                    peer: peer,
-                    local: me,
-                    muted: call.muted,
-                    cameraOn: me?.cameraEnabled ?? false,
-                    onMute: () => _run(() => call.setMuted(!call.muted)),
-                    onCamera: () => _run(() => call.setCamera(!(me?.cameraEnabled ?? false))),
-                    onSwitchCamera: () => _run(call.switchCamera),
-                    onEnd: () => _run(call.hangUp),
-                    theme: theme,
-                    texts: texts,
-                    avatar: avatar,
-                  );
-                }
-                return VoiceCallView(
+              final micOff = call.muted || call.microphoneFailed;
+              final end = _end;
+              if (end != null) {
+                return CallEndedView(
                   name: call.peerName,
-                  status: status,
-                  speaking: peer?.isSpeaking ?? false,
-                  muted: call.muted,
+                  text: texts.endedText(end),
+                  duration: _connectedAt == null ? null : _talked,
+                  theme: theme,
+                  avatar: avatar,
+                );
+              }
+
+              if (call.status == CallStatus.ringing) {
+                return OutgoingCallView(
+                  name: call.peerName,
+                  status: texts.calling,
+                  local: call.video ? me : null,
+                  muted: micOff,
                   speakerOn: call.speakerOn,
-                  onMute: () => _run(() => call.setMuted(!call.muted)),
+                  onMute: () => _run(() => call.setMuted(!micOff)),
                   onSpeaker: () => _run(() => call.setSpeakerOn(!call.speakerOn)),
                   onEnd: () => _run(call.hangUp),
                   theme: theme,
                   texts: texts,
                   avatar: avatar,
                 );
-              },
-            );
-          },
+              }
+
+              return StreamBuilder<LiveConnectionState>(
+                stream: call.room.connectionState,
+                initialData: call.room.currentConnectionState,
+                builder: (context, connection) {
+                  final status = connection.data == LiveConnectionState.reconnecting
+                      ? texts.reconnecting
+                      : call.status == CallStatus.connected
+                      ? PiShiftCallTexts.duration(_talked)
+                      : texts.connecting;
+
+                  if (call.video) {
+                    return VideoCallView(
+                      name: call.peerName,
+                      status: status,
+                      peer: peer,
+                      local: me,
+                      muted: micOff,
+                      cameraOn: me?.cameraEnabled ?? false,
+                      onMute: () => _run(() => call.setMuted(!micOff)),
+                      onCamera: () => _run(() => call.setCamera(!(me?.cameraEnabled ?? false))),
+                      onSwitchCamera: () => _run(call.switchCamera),
+                      onEnd: () => _run(call.hangUp),
+                      theme: theme,
+                      texts: texts,
+                      avatar: avatar,
+                    );
+                  }
+                  return VoiceCallView(
+                    name: call.peerName,
+                    status: status,
+                    speaking: peer?.isSpeaking ?? false,
+                    muted: micOff,
+                    speakerOn: call.speakerOn,
+                    onMute: () => _run(() => call.setMuted(!micOff)),
+                    onSpeaker: () => _run(() => call.setSpeakerOn(!call.speakerOn)),
+                    onEnd: () => _run(call.hangUp),
+                    theme: theme,
+                    texts: texts,
+                    avatar: avatar,
+                  );
+                },
+              );
+            },
+          ),
         ),
       ),
+    );
+  }
+
+  Widget _withMicrophoneBanner(ResolvedCallTheme theme, PiShiftCallTexts texts, Widget view) {
+    if (!call.microphoneFailed || _end != null) return view;
+    return Stack(
+      children: [
+        view,
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Semantics(
+                button: true,
+                child: Material(
+                  color: theme.endColor,
+                  borderRadius: BorderRadius.circular(12),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => _run(call.retryMicrophone),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.mic_off, color: Colors.white),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(texts.microphoneOff, style: const TextStyle(color: Colors.white)),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 

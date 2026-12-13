@@ -77,10 +77,13 @@ class PiShiftCall {
   final NativeCallUi _ui;
   final Future<void> Function(PiShiftCall call)? _onHangUp;
   final _statusController = StreamController<CallStatus>.broadcast();
+  final _microphoneController = StreamController<bool>.broadcast();
   final _ended = Completer<CallEnd>();
   StreamSubscription<LiveEvent>? _events;
   CallStatus _status;
   bool _muted = false;
+  bool _microphoneFailed = false;
+  bool _hangingUp = false;
   bool _finishing = false;
 
   CallStatus get status => _status;
@@ -89,6 +92,12 @@ class PiShiftCall {
   /// Completes once, when the call is over for this device.
   Future<CallEnd> get ended => _ended.future;
   bool get isOver => _finishing;
+
+  /// The microphone could not start (most often: permission not given yet,
+  /// e.g. a call answered on the lock screen, where the prompt cannot show).
+  /// The other side hears nothing until [retryMicrophone] works.
+  bool get microphoneFailed => _microphoneFailed;
+  Stream<bool> get microphoneFailedChanges => _microphoneController.stream;
   bool get muted => _muted;
   bool get speakerOn => room.speakerOn;
 
@@ -112,16 +121,58 @@ class PiShiftCall {
 
   /// Hangs up on this device. Your backend's [PiShiftCalls] `hangUp` callback
   /// tells PiShift Live, which ends the call for everyone.
+  ///
+  /// Your backend is told first (waiting at most [hangUpWait]), so PiShift Live
+  /// records who ended the call, then the room is left.
   Future<void> hangUp() async {
-    if (isOver) return;
+    if (isOver || _hangingUp) return;
+    _hangingUp = true;
+    Object? failure;
+    StackTrace? stack;
+    try {
+      await _onHangUp?.call(this).timeout(hangUpWait);
+    } on TimeoutException {
+      // Leave anyway: PiShift Live ends the call when everyone has left.
+    } catch (error, trace) {
+      failure = error;
+      stack = trace;
+    }
     await _finish(const CallEnd('ended', reason: 'ended_by_participant', byMe: true));
-    await _onHangUp?.call(this);
+    if (failure != null) Error.throwWithStackTrace(failure, stack!);
   }
 
+  /// How long [hangUp] waits for your backend before leaving the room.
+  static const hangUpWait = Duration(seconds: 3);
+
   Future<void> setMuted(bool muted) async {
-    _muted = muted;
-    await room.setMicrophone(!muted);
-    await _ui.setMuted(callUuid, muted);
+    if (!muted) {
+      await retryMicrophone();
+      return;
+    }
+    _muted = true;
+    await room.setMicrophone(false);
+    await _ui.setMuted(callUuid, true);
+  }
+
+  /// Turns the microphone on again (asking for permission, if the app is on
+  /// screen). Returns false if it still cannot start.
+  Future<bool> retryMicrophone() async {
+    try {
+      await room.setMicrophone(true);
+    } catch (_) {
+      _setMicrophoneFailed(true);
+      return false;
+    }
+    _muted = false;
+    _setMicrophoneFailed(false);
+    await _ui.setMuted(callUuid, false);
+    return true;
+  }
+
+  void _setMicrophoneFailed(bool failed) {
+    if (_microphoneFailed == failed || _microphoneController.isClosed) return;
+    _microphoneFailed = failed;
+    _microphoneController.add(failed);
   }
 
   /// Your camera, on or off. Video calls only: a voice call's token allows the microphone alone.
@@ -145,7 +196,12 @@ class PiShiftCall {
   @internal
   Future<void> systemMuted(bool muted) async {
     _muted = muted;
-    await room.setMicrophone(!muted);
+    try {
+      await room.setMicrophone(!muted);
+      if (!muted) _setMicrophoneFailed(false);
+    } catch (_) {
+      if (!muted) _setMicrophoneFailed(true);
+    }
   }
 
   /// The system UI (or a push) says the call is over.
@@ -166,6 +222,8 @@ class PiShiftCall {
           final reason = message['reason'];
           unawaited(_finish(CallEnd(state, reason: reason is String ? reason : null)));
         }
+      case MediaFailed(:final source) when source == 'microphone':
+        _setMicrophoneFailed(true);
       case Disconnected(:final reason) when reason != LiveDisconnectReason.left:
         unawaited(
           _finish(
@@ -198,6 +256,7 @@ class PiShiftCall {
     } finally {
       await _ui.end(callUuid);
       await _statusController.close();
+      await _microphoneController.close();
       _ended.complete(end);
     }
   }

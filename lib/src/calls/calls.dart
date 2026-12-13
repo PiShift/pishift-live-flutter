@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:livekit_client/livekit_client.dart' as lk;
 import 'package:meta/meta.dart';
 
 import '../room.dart';
@@ -103,6 +104,36 @@ class PiShiftCalls {
     }
   }
 
+  /// Asks for the microphone (and the camera, for video calls) while the app
+  /// is on screen. Call it before the first call, e.g. right after sign-in:
+  /// a call answered on the lock screen cannot show the permission prompt and
+  /// would start with the microphone off. Returns false if the microphone was
+  /// refused (the camera is optional).
+  static Future<bool> requestPermissions({bool camera = false}) => mediaProbe(camera);
+
+  /// What [requestPermissions] runs: opens the microphone (and camera) once,
+  /// which makes the system ask, then closes them. Replace it in tests.
+  @visibleForTesting
+  static Future<bool> Function(bool camera) mediaProbe = _openMediaOnce;
+
+  static Future<bool> _openMediaOnce(bool camera) async {
+    try {
+      final microphone = await lk.LocalAudioTrack.create();
+      await microphone.stop();
+    } catch (_) {
+      return false;
+    }
+    if (camera) {
+      try {
+        final video = await lk.LocalVideoTrack.createCameraTrack();
+        await video.stop();
+      } catch (_) {
+        // A refused camera still lets voice calls work.
+      }
+    }
+    return true;
+  }
+
   /// The iOS PushKit token to register with your backend (null on Android,
   /// where calls arrive through FCM).
   Future<String?> voipToken() => _ui.voipToken();
@@ -189,6 +220,10 @@ class PiShiftCalls {
     try {
       switch (action) {
         case NativeCallAccepted(:final callUuid, :final push):
+          // On iOS, marking an outgoing call connected makes the plugin answer
+          // it in CallKit, which comes back here as an accept: the call is
+          // already in progress on this device, so there is nothing to answer.
+          if (_current?.callUuid == callUuid && !_current!.isOver) break;
           await _accept(callUuid, push);
         case NativeCallDeclined(:final callUuid, :final push):
           final known = push ?? await _pushFor(callUuid);
