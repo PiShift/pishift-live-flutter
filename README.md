@@ -103,6 +103,9 @@ flutter run --dart-define=PISHIFT_URL=wss://… --dart-define=PISHIFT_TOKEN=… 
 
 ## Development
 
+Built and tested with Flutter 3.44 (CI pins 3.44.4). Flutter 3.47+ deprecates `package:flutter/material.dart` in the example app in favour of `material_ui`; the SDK itself uses no Material.
+
+
 ```bash
 flutter analyze && flutter test
 ```
