@@ -1,3 +1,10 @@
+## 1.2.0
+
+- Call screens: `PiShiftCallScreen` (ringing, in-call voice and video, ended), themeable with `PiShiftCallTheme` (a theme extension) and `PiShiftCallTexts` (English and Arabic built in), mirrored in right-to-left languages. Its views and controls are public to build your own.
+- `PiShiftCall.setCamera` and `switchCamera`; voice calls start on the earpiece, video calls on the loudspeaker.
+- `PiShiftCalls.uuidFor(callId)`; `place` works the call's UUID out when none is given.
+- The example app places calls with the call screens ("Join as a call").
+
 ## 1.1.0
 
 - Calls: `PiShiftCalls` rings with CallKit (iOS, PushKit VoIP pushes) and Android's full-screen call notification (FCM data pushes), even with the app closed; answers and declines through your backend, then joins the call room.
