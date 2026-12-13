@@ -1,10 +1,29 @@
 /// PiShift Live for Flutter: join a room with one token and get plain
 /// objects and streams for participants, speaking, media and connection state.
 /// Connection quality is reported to PiShift Live on its own.
+///
+/// Calls ring with the phone's own call screen (CallKit, Android's full-screen
+/// call notification) through [PiShiftCalls].
 library;
 
 export 'package:livekit_client/livekit_client.dart' show VideoTrackRenderer, VideoTrack, VideoViewFit;
 
+export 'src/calls/call.dart';
+export 'src/calls/call_push.dart';
+export 'src/calls/calls.dart';
+export 'src/calls/native_call_ui.dart'
+    show
+        IncomingCallStyle,
+        NativeCallUi,
+        PluginCallUi,
+        NativeCall,
+        NativeCallAction,
+        NativeCallAccepted,
+        NativeCallDeclined,
+        NativeCallEnded,
+        NativeCallTimedOut,
+        NativeCallMuteToggled,
+        VoipTokenUpdated;
 export 'src/models.dart';
 export 'src/quality.dart' show QualitySample, QualityReporter, QualityStatsParser, QualityReportException, StatsEntry;
 export 'src/room.dart';
