@@ -143,15 +143,33 @@ class PiShiftCalls {
     return true;
   }
 
+  /// A call id (a ULID, as PiShift Live gives it) as the UUID the phone's
+  /// call screen uses: the same as `call_uuid` in call pushes.
+  static String uuidFor(String callId) {
+    const alphabet = '0123456789abcdefghjkmnpqrstvwxyz';
+    final id = callId.toLowerCase();
+    if (id.length != 26) throw FormatException('Not a call id', callId);
+    var value = BigInt.zero;
+    for (final char in id.split('')) {
+      final digit = alphabet.indexOf(char);
+      if (digit < 0) throw FormatException('Not a call id', callId);
+      value = (value << 5) | BigInt.from(digit);
+    }
+    final hex = value.toRadixString(16).padLeft(32, '0');
+    return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-'
+        '${hex.substring(16, 20)}-${hex.substring(20)}';
+  }
+
   /// Shows a call you started through your backend (with its `join`) as a
   /// system call, joins its room, and hands it to you on [calls] too.
   Future<PiShiftCall> place({
     required String callId,
-    required String callUuid,
     required String calleeName,
     required CallJoin join,
+    String? callUuid,
     bool video = false,
   }) async {
+    callUuid ??= uuidFor(callId);
     await _ui.startOutgoing(callUuid: callUuid, calleeName: calleeName, video: video);
     final call = _newCall(callId: callId, callUuid: callUuid, peerName: calleeName, video: video, outgoing: true);
     await call.join(join.url, join.token);

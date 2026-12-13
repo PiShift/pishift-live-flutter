@@ -6,11 +6,15 @@
 /// call notification) through [PiShiftCalls].
 library;
 
-export 'package:livekit_client/livekit_client.dart' show VideoTrackRenderer, VideoTrack, VideoViewFit;
+export 'package:livekit_client/livekit_client.dart'
+    show VideoTrackRenderer, VideoTrack, VideoViewFit, VideoViewMirrorMode;
 
 export 'src/calls/call.dart';
 export 'src/calls/call_push.dart';
 export 'src/calls/calls.dart';
+export 'src/calls/ui/call_screen.dart';
+export 'src/calls/ui/call_texts.dart';
+export 'src/calls/ui/call_theme.dart';
 export 'src/calls/native_call_ui.dart'
     show
         IncomingCallStyle,

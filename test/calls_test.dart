@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:pishift_live/pishift_live.dart';
 
+import 'support/fakes.dart';
+
 const _callId = '01kc4m8yq5r2t7v9w3x6z8a1b0';
 const _uuid = '01a26d5a-7df3-1368-223f-1e2bdb9faaff';
 
@@ -20,77 +22,6 @@ Map<String, String> pushData({String event = 'ringing', DateTime? expires, Strin
   'answered_by': answeredBy,
   'ring_expires_at': (expires ?? DateTime.now().add(const Duration(seconds: 40))).toUtc().toIso8601String(),
 };
-
-class FakeUi implements NativeCallUi {
-  final actionsController = StreamController<NativeCallAction>.broadcast();
-  final shown = <CallPush>[];
-  final ended = <String>[];
-  final connected = <String>[];
-  final outgoing = <String>[];
-  final mutes = <(String, bool)>[];
-  List<NativeCall> active = [];
-  String? token = 'voip-token';
-
-  @override
-  Stream<NativeCallAction> get actions => actionsController.stream;
-
-  @override
-  Future<void> showIncoming(CallPush push, IncomingCallStyle style) async {
-    shown.add(push);
-    active = [...active, NativeCall(callUuid: push.callUuid, accepted: false, push: push)];
-  }
-
-  @override
-  Future<void> startOutgoing({required String callUuid, required String calleeName, required bool video}) async =>
-      outgoing.add(callUuid);
-
-  @override
-  Future<void> setConnected(String callUuid) async => connected.add(callUuid);
-
-  @override
-  Future<void> end(String callUuid) async {
-    // Like the plugin: ending a call nobody answered is reported as a decline.
-    final ringing = active.where((c) => c.callUuid == callUuid && !c.accepted).firstOrNull;
-    if (ringing != null) actionsController.add(NativeCallDeclined(callUuid, ringing.push));
-    ended.add(callUuid);
-    active = active.where((c) => c.callUuid != callUuid).toList();
-  }
-
-  @override
-  Future<void> setMuted(String callUuid, bool muted) async => mutes.add((callUuid, muted));
-
-  @override
-  Future<List<NativeCall>> activeCalls() async => active;
-
-  @override
-  Future<String?> voipToken() async => token;
-}
-
-class MockRoom extends Mock implements PiShiftRoom {}
-
-/// A room whose events the test drives.
-MockRoom fakeRoom(StreamController<LiveEvent> events) {
-  final room = MockRoom();
-  when(() => room.events).thenAnswer((_) => events.stream);
-  when(
-    () => room.join(
-      any(),
-      any(),
-      microphone: any(named: 'microphone'),
-      camera: any(named: 'camera'),
-    ),
-  ).thenAnswer((_) async {});
-  when(() => room.leave()).thenAnswer((_) async {});
-  when(() => room.setMicrophone(any())).thenAnswer((_) async {});
-  when(() => room.setSpeakerOn(any())).thenAnswer((_) async {});
-  when(() => room.speakerOn).thenReturn(false);
-  return room;
-}
-
-DataReceived callMessage(Map<String, Object?> message) =>
-    DataReceived(data: utf8.encode(jsonEncode(message)), topic: callTopic);
-
-Future<void> settle() => Future<void>.delayed(Duration.zero);
 
 void main() {
   group('CallPush.parse', () {
@@ -391,7 +322,8 @@ void main() {
       expect(ui.mutes.last, (_uuid, false));
 
       await call.setSpeakerOn(true);
-      verify(() => room.setSpeakerOn(true)).called(1);
+      // Once when the video call joined (loudspeaker by default), once here.
+      verify(() => room.setSpeakerOn(true)).called(2);
     });
 
     test('other data messages and topics are ignored', () async {
@@ -405,6 +337,13 @@ void main() {
 
       expect(call.isOver, isFalse);
     });
+  });
+
+  test('uuidFor turns a call id into the same UUID the server sends', () {
+    expect(PiShiftCalls.uuidFor('01m9pnmzfk2dm24fry5fdszaqz'), '01a26d5a-7df3-1368-223f-1e2bdb9faaff');
+    expect(PiShiftCalls.uuidFor('01M9PNMZFK2DM24FRY5FDSZAQZ'), '01a26d5a-7df3-1368-223f-1e2bdb9faaff');
+    expect(() => PiShiftCalls.uuidFor('short'), throwsFormatException);
+    expect(() => PiShiftCalls.uuidFor('01m9pnmzfk2dm24fry5fdszaqu'), throwsFormatException);
   });
 
   group('placing a call', () {

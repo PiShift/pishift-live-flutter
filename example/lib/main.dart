@@ -8,11 +8,17 @@ import 'package:pishift_live/pishift_live.dart';
 ///
 ///   flutter run --dart-define=PISHIFT_URL=wss://… --dart-define=PISHIFT_TOKEN=… \
 ///               --dart-define=PISHIFT_API=https://api.live.pishift.co
+///
+/// For a call, start it from your backend (POST /api/v1/calls), turn on
+/// "Join as a call" and paste the caller's join `url` and `token` with the call
+/// id (or pass --dart-define=PISHIFT_CALL_ID=… --dart-define=PISHIFT_CALLEE=…).
 void main() => runApp(const ExampleApp());
 
 const _defaultUrl = String.fromEnvironment('PISHIFT_URL');
 const _defaultToken = String.fromEnvironment('PISHIFT_TOKEN');
 const _defaultApi = String.fromEnvironment('PISHIFT_API', defaultValue: 'https://api.live.pishift.co');
+const _defaultCallId = String.fromEnvironment('PISHIFT_CALL_ID');
+const _defaultCallee = String.fromEnvironment('PISHIFT_CALLEE');
 
 class ExampleApp extends StatelessWidget {
   const ExampleApp({super.key});
@@ -40,8 +46,48 @@ class _JoinScreenState extends State<JoinScreen> {
   final _api = TextEditingController(text: _defaultApi);
   bool _microphone = true;
   bool _camera = true;
+  final _callId = TextEditingController(text: _defaultCallId);
+  final _callee = TextEditingController(text: _defaultCallee);
+  bool _asCall = _defaultCallId != '';
+  bool _arabic = false;
   bool _joining = false;
   String? _error;
+
+  // Incoming calls would be answered through your backend; this example only places them.
+  late final PiShiftCalls _calls = PiShiftCalls(answer: (_) async => null, decline: (_) async {});
+
+  Future<void> _placeCall() async {
+    setState(() {
+      _joining = true;
+      _error = null;
+    });
+    try {
+      final call = await _calls.place(
+        callId: _callId.text.trim(),
+        calleeName: _callee.text.trim().isEmpty ? 'Callee' : _callee.text.trim(),
+        join: CallJoin(url: _url.text.trim(), token: _token.text.trim()),
+        video: _camera,
+      );
+      if (!mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (context) => Directionality(
+            textDirection: _arabic ? TextDirection.rtl : TextDirection.ltr,
+            child: PiShiftCallScreen(
+              call: call,
+              texts: _arabic ? PiShiftCallTexts.arabic : null,
+              onClose: () => Navigator.of(context).maybePop(),
+            ),
+          ),
+        ),
+      );
+      await call.hangUp();
+    } catch (e) {
+      if (mounted) setState(() => _error = 'Could not place the call: $e');
+    } finally {
+      if (mounted) setState(() => _joining = false);
+    }
+  }
 
   Future<void> _join() async {
     setState(() {
@@ -102,6 +148,29 @@ class _JoinScreenState extends State<JoinScreen> {
             onChanged: (v) => setState(() => _microphone = v),
           ),
           SwitchListTile(title: const Text('Camera on'), value: _camera, onChanged: (v) => setState(() => _camera = v)),
+          SwitchListTile(
+            key: const Key('as-call'),
+            title: const Text('Join as a call'),
+            subtitle: const Text('Ringing, in-call and ended screens (camera on: video call)'),
+            value: _asCall,
+            onChanged: (v) => setState(() => _asCall = v),
+          ),
+          if (_asCall) ...[
+            TextField(
+              controller: _callId,
+              decoration: const InputDecoration(labelText: 'Call id'),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _callee,
+              decoration: const InputDecoration(labelText: 'Who you are calling'),
+            ),
+            SwitchListTile(
+              title: const Text('Arabic (right to left)'),
+              value: _arabic,
+              onChanged: (v) => setState(() => _arabic = v),
+            ),
+          ],
           if (_error != null)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
@@ -110,11 +179,11 @@ class _JoinScreenState extends State<JoinScreen> {
           const SizedBox(height: 8),
           FilledButton.icon(
             key: const Key('join'),
-            onPressed: _joining ? null : _join,
+            onPressed: _joining ? null : (_asCall ? _placeCall : _join),
             icon: _joining
                 ? const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2))
                 : const Icon(Icons.login),
-            label: Text(_joining ? 'Joining…' : 'Join room'),
+            label: Text(_joining ? 'Joining…' : (_asCall ? 'Place call' : 'Join room')),
           ),
         ],
       ),

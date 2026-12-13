@@ -102,6 +102,8 @@ class PiShiftCall {
       rethrow;
     }
     if (isOver) return;
+    // Like the phone app: voice calls start on the earpiece, video calls on the loudspeaker.
+    await room.setSpeakerOn(video);
     if (!outgoing) {
       await _ui.setConnected(callUuid);
       _setStatus(CallStatus.connected);
@@ -121,6 +123,12 @@ class PiShiftCall {
     await room.setMicrophone(!muted);
     await _ui.setMuted(callUuid, muted);
   }
+
+  /// Your camera, on or off. Video calls only: a voice call's token allows the microphone alone.
+  Future<void> setCamera(bool on) => room.setCamera(on);
+
+  /// Front or back camera.
+  Future<void> switchCamera() => room.switchCamera();
 
   /// Loudspeaker on or off (earpiece, or the connected headset, when off).
   Future<void> setSpeakerOn(bool on) => room.setSpeakerOn(on);

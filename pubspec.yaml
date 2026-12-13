@@ -1,6 +1,6 @@
 name: pishift_live
 description: "PiShift Live for Flutter: join a room with one token and get participants, speaking, media and connection state as plain values. Reports connection quality on its own."
-version: 1.1.0
+version: 1.2.0
 repository: https://github.com/PiShift/pishift-live-flutter
 publish_to: none
 
@@ -9,6 +9,7 @@ environment:
   flutter: ">=3.32.0"
 
 dependencies:
+  clock: ^1.1.1
   flutter:
     sdk: flutter
   flutter_callkit_incoming: ^3.1.6

@@ -121,10 +121,29 @@ final voipToken = await calls.voipToken();
 calls.voipTokenChanges.listen(api.saveVoipToken);
 
 // Placing a call: start it on your backend, then
-final call = await calls.place(callId: started.id, callUuid: started.callUuid, calleeName: 'Yacine', join: started.join);
+final call = await calls.place(callId: started.id, calleeName: 'Yacine', join: started.join); // the UUID comes from the id
 ```
 
 `PiShiftCall` gives you `room` (participants, video tracks), `status` / `statusChanges` (ringing, connecting, connected, ended), `ended` (a `CallEnd` with the state and reason), `hangUp()`, `setMuted()`, `setSpeakerOn()`, `audioOutputs()` and `selectAudioOutput()` (Android; on iOS the system routes audio, and a connected bluetooth headset wins).
+
+### Call screens
+
+`PiShiftCallScreen` is a ready-made call screen for a `PiShiftCall`: ringing (for a call you placed), in-call voice and video (mute, speaker, camera, switch camera, end), and how the call ended (declined, busy, no answer, cancelled, failed, connection lost, or ended with its length). It closes itself with `onClose` a moment after the call is over.
+
+```dart
+calls.calls.listen((call) {
+  navigator.push(MaterialPageRoute(
+    builder: (context) => PiShiftCallScreen(call: call, onClose: () => Navigator.of(context).pop()),
+  ));
+});
+```
+
+- **Your colours and fonts:** set `PiShiftCallTheme` once in your theme (`ThemeData(extensions: [PiShiftCallTheme(backgroundColor: ..., endColor: ..., nameStyle: ...)])`) or pass `theme:`. Anything you leave out follows your app's theme on a dark call background. `avatarBuilder` shows your own pictures.
+- **Your words:** texts follow the locale, with English and Arabic built in (`PiShiftCallTexts.arabic`). Pass `texts:` for other languages or wording: `const PiShiftCallTexts().copyWith(endCall: 'Hang up')`.
+- **Right to left:** in an RTL `Directionality` the layout mirrors, including the controls and your camera preview.
+- **Build your own:** the pieces (`OutgoingCallView`, `VoiceCallView`, `VideoCallView`, `CallEndedView`, `CallControl`, `CallAvatar`) are public.
+
+Controls are labelled for screen readers and at least 48 points; the status (timer, connecting, reconnecting) is announced as it changes. Voice calls start on the earpiece, video calls on the loudspeaker.
 
 ### Android setup
 
