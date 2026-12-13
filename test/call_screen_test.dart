@@ -115,6 +115,32 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
   });
 
+  testWidgets('a microphone that could not start says so; tapping or coming back retries it', (tester) async {
+    final h = Harness(video: false, outgoing: false);
+    await h.call.join('wss://media.test', 'jwt');
+    await tester.pumpWidget(h.app());
+    expect(find.text('Your microphone is off. Tap to turn it on.'), findsNothing);
+
+    h.events.add(MediaFailed('microphone', Exception('permission not granted')));
+    await settle(tester);
+    expect(find.text('Your microphone is off. Tap to turn it on.'), findsOneWidget);
+    // The mute control shows the microphone as off, and tapping it turns it on.
+    expect(find.bySemanticsLabel('Unmute'), findsOneWidget);
+
+    when(() => h.room.setMicrophone(true)).thenThrow(Exception('still no permission'));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await settle(tester);
+    verify(() => h.room.setMicrophone(true)).called(1);
+    expect(find.text('Your microphone is off. Tap to turn it on.'), findsOneWidget);
+
+    when(() => h.room.setMicrophone(true)).thenAnswer((_) async {});
+    await tester.tap(find.text('Your microphone is off. Tap to turn it on.'));
+    await settle(tester);
+    expect(find.text('Your microphone is off. Tap to turn it on.'), findsNothing);
+    expect(find.bySemanticsLabel('Mute'), findsOneWidget);
+  });
+
   testWidgets('each way a call ends has its own words', (tester) async {
     for (final (state, reason, text) in [
       ('declined', null, 'Declined'),

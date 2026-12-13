@@ -373,6 +373,41 @@ void main() {
       expect((await call.ended).state, 'ended');
     });
 
+    test('the system echoing an accept for the connected outgoing call keeps it going', () async {
+      final ui = FakeUi();
+      final roomEvents = StreamController<LiveEvent>.broadcast();
+      var answered = 0;
+      final calls = PiShiftCalls(
+        answer: (_) async {
+          answered++;
+          return null;
+        },
+        decline: (_) async {},
+        ui: ui,
+        roomFactory: () => fakeRoom(roomEvents),
+      );
+      await calls.start();
+
+      final call = await calls.place(
+        callId: _callId,
+        callUuid: _uuid,
+        calleeName: 'Yacine',
+        join: const CallJoin(url: 'u', token: 't'),
+      );
+      roomEvents.add(callMessage({'event': 'accepted', 'state': 'accepted', 'identity': 'user-42'}));
+      await settle();
+
+      // iOS: setCallConnected on an outgoing call answers it in CallKit, which
+      // the plugin reports as an accept with no push.
+      ui.actionsController.add(const NativeCallAccepted(_uuid, null));
+      await settle();
+
+      expect(call.status, CallStatus.connected);
+      expect(call.isOver, isFalse);
+      expect(ui.ended, isEmpty);
+      expect(answered, 0);
+    });
+
     test('a callee declining ends a call that never connected', () async {
       final ui = FakeUi();
       final roomEvents = StreamController<LiveEvent>.broadcast();
@@ -394,5 +429,110 @@ void main() {
       expect((await call.ended).state, 'declined');
       expect(ui.ended, [_uuid]);
     });
+  });
+
+  group('a call on this device', () {
+    late FakeUi ui;
+    late StreamController<LiveEvent> roomEvents;
+    late MockRoom room;
+
+    PiShiftCall newCall({Future<void> Function(PiShiftCall)? onHangUp}) => PiShiftCall(
+      callId: _callId,
+      callUuid: _uuid,
+      peerName: 'Amina',
+      video: false,
+      outgoing: false,
+      room: room,
+      ui: ui,
+      onHangUp: onHangUp,
+    );
+
+    setUp(() {
+      ui = FakeUi();
+      roomEvents = StreamController<LiveEvent>.broadcast();
+      room = fakeRoom(roomEvents);
+    });
+
+    test('hanging up tells the backend before leaving, so the server knows who ended it', () async {
+      final told = <String>[];
+      int? toldWhenLeaving;
+      when(() => room.leave()).thenAnswer((_) async => toldWhenLeaving = told.length);
+      final call = newCall(onHangUp: (c) async => told.add(c.callId));
+      await call.join('u', 't');
+
+      await call.hangUp();
+
+      expect(toldWhenLeaving, 1);
+      expect((await call.ended).byMe, isTrue);
+    });
+
+    test('a backend failing on hang up still leaves the room, then reports the error', () async {
+      final call = newCall(onHangUp: (_) async => throw StateError('backend down'));
+      await call.join('u', 't');
+
+      await expectLater(call.hangUp(), throwsStateError);
+
+      verify(() => room.leave()).called(1);
+      expect(call.isOver, isTrue);
+      expect(ui.ended, [_uuid]);
+    });
+
+    test('a microphone that cannot start is reported, and retrying fixes it', () async {
+      final call = newCall();
+      final changes = <bool>[];
+      call.microphoneFailedChanges.listen(changes.add);
+      await call.join('u', 't');
+
+      roomEvents.add(MediaFailed('microphone', Exception('permission not granted')));
+      await settle();
+      expect(call.microphoneFailed, isTrue);
+
+      when(() => room.setMicrophone(true)).thenThrow(Exception('still no permission'));
+      expect(await call.retryMicrophone(), isFalse);
+      expect(call.microphoneFailed, isTrue);
+
+      when(() => room.setMicrophone(true)).thenAnswer((_) async {});
+      expect(await call.retryMicrophone(), isTrue);
+      expect(call.microphoneFailed, isFalse);
+      expect(call.muted, isFalse);
+      expect(ui.mutes.last, (_uuid, false));
+      expect(changes, [true, false]);
+    });
+
+    test('a camera failure is not a microphone failure', () async {
+      final call = newCall();
+      await call.join('u', 't');
+
+      roomEvents.add(MediaFailed('camera', Exception('no camera')));
+      await settle();
+
+      expect(call.microphoneFailed, isFalse);
+    });
+
+    test('unmuting from the system call UI retries the microphone too', () async {
+      final call = newCall();
+      await call.join('u', 't');
+      roomEvents.add(MediaFailed('microphone', Exception('permission not granted')));
+      await settle();
+
+      await call.systemMuted(false);
+
+      verify(() => room.setMicrophone(true)).called(1);
+      expect(call.microphoneFailed, isFalse);
+    });
+  });
+
+  test('requestPermissions asks for the microphone, and the camera only for video', () async {
+    final asked = <bool>[];
+    final original = PiShiftCalls.mediaProbe;
+    PiShiftCalls.mediaProbe = (camera) async {
+      asked.add(camera);
+      return !camera;
+    };
+    addTearDown(() => PiShiftCalls.mediaProbe = original);
+
+    expect(await PiShiftCalls.requestPermissions(), isTrue);
+    expect(await PiShiftCalls.requestPermissions(camera: true), isFalse);
+    expect(asked, [false, true]);
   });
 }

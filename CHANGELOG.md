@@ -1,3 +1,10 @@
+## 1.2.1
+
+- iOS: a call you placed no longer ends the moment the other side answers. Marking the outgoing call connected made the CallKit plugin report an "answer", which the SDK treated as an unknown incoming call and ended.
+- `PiShiftCalls.requestPermissions()` asks for the microphone (and camera) while the app is on screen, before the first call.
+- `PiShiftCall.microphoneFailed`, `microphoneFailedChanges` and `retryMicrophone()`: a call whose microphone could not start says so instead of staying silent. `PiShiftCallScreen` shows a banner to turn it on and retries when the app comes back on screen; unmuting retries too.
+- `hangUp()` tells your backend before leaving the room, so the call ends as hung up by you rather than "everyone left".
+
 ## 1.2.0
 
 - Call screens: `PiShiftCallScreen` (ringing, in-call voice and video, ended), themeable with `PiShiftCallTheme` (a theme extension) and `PiShiftCallTexts` (English and Arabic built in), mirrored in right-to-left languages. Its views and controls are public to build your own.

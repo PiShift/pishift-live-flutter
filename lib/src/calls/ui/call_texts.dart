@@ -27,6 +27,7 @@ class PiShiftCallTexts {
     this.failed = 'Call failed',
     this.connectionLost = 'Connection lost',
     this.cameraOffLabel = 'Camera off',
+    this.microphoneOff = 'Your microphone is off. Tap to turn it on.',
   });
 
   /// Arabic.
@@ -51,6 +52,7 @@ class PiShiftCallTexts {
     failed: 'تعذّرت المكالمة',
     connectionLost: 'انقطع الاتصال',
     cameraOffLabel: 'الكاميرا متوقفة',
+    microphoneOff: 'الميكروفون متوقف. اضغط لتشغيله.',
   );
 
   /// The built-in texts for [locale]: Arabic for `ar`, English otherwise.
@@ -76,6 +78,9 @@ class PiShiftCallTexts {
   final String failed;
   final String connectionLost;
   final String cameraOffLabel;
+
+  /// Shown when the microphone could not start (e.g. no permission yet).
+  final String microphoneOff;
 
   /// What to say about how a call ended.
   String endedText(CallEnd end) {
@@ -122,6 +127,7 @@ class PiShiftCallTexts {
     String? failed,
     String? connectionLost,
     String? cameraOffLabel,
+    String? microphoneOff,
   }) => PiShiftCallTexts(
     calling: calling ?? this.calling,
     connecting: connecting ?? this.connecting,
@@ -143,5 +149,6 @@ class PiShiftCallTexts {
     failed: failed ?? this.failed,
     connectionLost: connectionLost ?? this.connectionLost,
     cameraOffLabel: cameraOffLabel ?? this.cameraOffLabel,
+    microphoneOff: microphoneOff ?? this.microphoneOff,
   );
 }

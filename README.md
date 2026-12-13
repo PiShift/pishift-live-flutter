@@ -112,6 +112,10 @@ final calls = PiShiftCalls(
 );
 await calls.start(); // early: picks up a call answered while the app was closed
 
+// Once the user is signed in and the app is on screen: a call answered on the
+// lock screen cannot show the microphone prompt, so ask before the first call.
+await PiShiftCalls.requestPermissions(); // camera: true if you make video calls
+
 calls.calls.listen((call) {
   navigator.push(MaterialPageRoute(builder: (_) => CallScreen(call)));
 });
@@ -125,6 +129,10 @@ final call = await calls.place(callId: started.id, calleeName: 'Yacine', join: s
 ```
 
 `PiShiftCall` gives you `room` (participants, video tracks), `status` / `statusChanges` (ringing, connecting, connected, ended), `ended` (a `CallEnd` with the state and reason), `hangUp()`, `setMuted()`, `setSpeakerOn()`, `audioOutputs()` and `selectAudioOutput()` (Android; on iOS the system routes audio, and a connected bluetooth headset wins).
+
+If the microphone still cannot start in a call (the permission was never given), the call goes on and `microphoneFailed` / `microphoneFailedChanges` say so; `retryMicrophone()` tries again. `PiShiftCallScreen` shows "Your microphone is off. Tap to turn it on." and retries by itself when the app comes back on screen.
+
+`hangUp()` calls your `hangUp` callback first (waiting at most 3 seconds), then leaves the room, so PiShift Live records who ended the call.
 
 ### Call screens
 
