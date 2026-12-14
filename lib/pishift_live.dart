@@ -2,6 +2,9 @@
 /// objects and streams for participants, speaking, media and connection state.
 /// Connection quality is reported to PiShift Live on its own.
 ///
+/// [PiShiftStage] follows a room's stage and [PiShiftChat] chats over data
+/// messages.
+///
 /// Calls ring with the phone's own call screen (CallKit, Android's full-screen
 /// call notification) through [PiShiftCalls].
 library;
@@ -10,6 +13,7 @@ export 'package:livekit_client/livekit_client.dart'
     show VideoTrackRenderer, VideoTrack, VideoViewFit, VideoViewMirrorMode;
 
 export 'src/calls/call.dart';
+export 'src/chat.dart';
 export 'src/calls/call_push.dart';
 export 'src/calls/calls.dart';
 export 'src/calls/ui/call_screen.dart';
@@ -28,7 +32,11 @@ export 'src/calls/native_call_ui.dart'
         NativeCallTimedOut,
         NativeCallMuteToggled,
         VoipTokenUpdated;
+export 'src/kits/kit_theme.dart';
+export 'src/kits/kit_widgets.dart' hide KitRoomWatcher;
+export 'src/kits/stage_requests.dart';
 export 'src/models.dart';
 export 'src/quality.dart' show QualitySample, QualityReporter, QualityStatsParser, QualityReportException, StatsEntry;
 export 'src/room.dart';
 export 'src/room_store.dart';
+export 'src/stage/stage.dart';
