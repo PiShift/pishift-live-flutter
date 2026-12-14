@@ -2,9 +2,9 @@
 /// objects and streams for participants, speaking, media and connection state.
 /// Connection quality is reported to PiShift Live on its own.
 ///
-/// Ready-made screens: [PiShiftLiveScreen] (live streaming) and
-/// [PiShiftAudioRoomScreen] (audio rooms), on top of [PiShiftStage] and
-/// [PiShiftChat].
+/// Ready-made screens: [PiShiftLiveScreen] (live streaming),
+/// [PiShiftAudioRoomScreen] (audio rooms) and [PiShiftMeetingScreen]
+/// (meetings), on top of [PiShiftStage] and [PiShiftChat].
 ///
 /// Calls ring with the phone's own call screen (CallKit, Android's full-screen
 /// call notification) through [PiShiftCalls].
@@ -40,6 +40,9 @@ export 'src/kits/kit_widgets.dart' hide KitRoomWatcher;
 export 'src/kits/stage_requests.dart';
 export 'src/kits/live/live_screen.dart';
 export 'src/kits/live/live_texts.dart';
+export 'src/kits/meeting/meeting_prejoin.dart';
+export 'src/kits/meeting/meeting_screen.dart';
+export 'src/kits/meeting/meeting_texts.dart';
 export 'src/models.dart';
 export 'src/quality.dart' show QualitySample, QualityReporter, QualityStatsParser, QualityReportException, StatsEntry;
 export 'src/room.dart';
