@@ -1,8 +1,16 @@
 name: pishift_live
 description: "PiShift Live for Flutter: join a room with one token and get participants, speaking, media and connection state as plain values. Ready-made call, live, audio room and meeting screens. Reports connection quality on its own."
 version: 1.3.0
+homepage: https://live.pishift.co
 repository: https://github.com/PiShift/pishift-live-flutter
-publish_to: none
+issue_tracker: https://github.com/PiShift/pishift-live-flutter/issues
+documentation: https://live.pishift.co/docs/flutter
+topics:
+  - webrtc
+  - livekit
+  - video-call
+  - live-streaming
+  - voip
 
 environment:
   sdk: ^3.8.0

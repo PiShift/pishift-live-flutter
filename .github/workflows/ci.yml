@@ -25,3 +25,27 @@ jobs:
       - run: flutter analyze
       - run: flutter test
       - run: cd example && flutter pub get && flutter analyze && flutter test
+
+  publish:
+    # pub.dev automated publishing: enable it on the package's admin page for
+    # repository PiShift/pishift-live-flutter and tag pattern v{{version}}.
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    runs-on: ubuntu-latest
+    environment: pub.dev
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
+      - uses: subosito/flutter-action@fd55f4c5af5b953cc57a2be44cb082c8f6635e8e # v2.21.0
+        with:
+          channel: stable
+          flutter-version: 3.44.4
+      - name: Tag matches package version
+        run: test "v$(grep '^version:' pubspec.yaml | cut -d' ' -f2)" = "$GITHUB_REF_NAME"
+      - run: flutter pub get
+      - run: flutter pub publish --force
