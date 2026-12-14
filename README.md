@@ -4,14 +4,8 @@ PiShift Live for Flutter. Join a room with one token and get plain values and st
 
 ## Install
 
-The package is in PiShift's private GitHub:
-
-```yaml
-dependencies:
-  pishift_live:
-    git:
-      url: https://github.com/PiShift/pishift-live-flutter
-      ref: v1.0.0
+```bash
+flutter pub add pishift_live
 ```
 
 ### iOS
@@ -366,3 +360,7 @@ flutter analyze && flutter test
 ```
 
 The state layer (`RoomStore`), the stage, the chat, the stats parser and the quality reporter are tested without LiveKit; the call screens and the three kits have widget tests (with a mocked room), including a 320x568 screen with text scale 2 in Arabic.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
