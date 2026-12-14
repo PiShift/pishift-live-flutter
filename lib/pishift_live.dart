@@ -2,8 +2,9 @@
 /// objects and streams for participants, speaking, media and connection state.
 /// Connection quality is reported to PiShift Live on its own.
 ///
-/// Ready-made screens: [PiShiftLiveScreen] (live streaming), on top of
-/// [PiShiftStage] and [PiShiftChat].
+/// Ready-made screens: [PiShiftLiveScreen] (live streaming) and
+/// [PiShiftAudioRoomScreen] (audio rooms), on top of [PiShiftStage] and
+/// [PiShiftChat].
 ///
 /// Calls ring with the phone's own call screen (CallKit, Android's full-screen
 /// call notification) through [PiShiftCalls].
@@ -32,6 +33,8 @@ export 'src/calls/native_call_ui.dart'
         NativeCallTimedOut,
         NativeCallMuteToggled,
         VoipTokenUpdated;
+export 'src/kits/audio/audio_room_screen.dart';
+export 'src/kits/audio/audio_room_texts.dart';
 export 'src/kits/kit_theme.dart';
 export 'src/kits/kit_widgets.dart' hide KitRoomWatcher;
 export 'src/kits/stage_requests.dart';
