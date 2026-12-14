@@ -29,6 +29,9 @@ class LiveParticipant {
     this.screenShareEnabled = false,
     this.connectionQuality = LiveConnectionQuality.unknown,
     this.canPublish = true,
+    this.canPublishData = true,
+    this.canSubscribe = true,
+    this.publishSources = const [],
     this.attributes = const {},
     this.cameraTrack,
     this.screenShareTrack,
@@ -51,6 +54,17 @@ class LiveParticipant {
 
   /// Whether this person's role lets them send audio and video.
   final bool canPublish;
+
+  /// Whether they may send data messages (chat, reactions).
+  final bool canPublishData;
+
+  /// Whether they receive the others' audio and video (false while waiting
+  /// in a meeting's lobby).
+  final bool canSubscribe;
+
+  /// What they may publish when [canPublish] is true, in lower case
+  /// (`camera`, `microphone`, `screen_share`, …); empty means everything.
+  final List<String> publishSources;
   final Map<String, String> attributes;
 
   /// Render with `VideoTrackRenderer(participant.cameraTrack!)`.
@@ -61,6 +75,9 @@ class LiveParticipant {
   String get displayName => name.isEmpty ? identity : name;
 
   bool get isMuted => !microphoneEnabled;
+
+  /// Whether they may publish [source] (`camera`, `microphone`, `screen_share`).
+  bool mayPublish(String source) => canPublish && (publishSources.isEmpty || publishSources.contains(source));
 
   LiveParticipant copyWith({bool? isSpeaking, double? audioLevel}) => LiveParticipant(
     identity: identity,
@@ -74,6 +91,9 @@ class LiveParticipant {
     screenShareEnabled: screenShareEnabled,
     connectionQuality: connectionQuality,
     canPublish: canPublish,
+    canPublishData: canPublishData,
+    canSubscribe: canSubscribe,
+    publishSources: publishSources,
     attributes: attributes,
     cameraTrack: cameraTrack,
     screenShareTrack: screenShareTrack,
@@ -93,6 +113,9 @@ class LiveParticipant {
       other.screenShareEnabled == screenShareEnabled &&
       other.connectionQuality == connectionQuality &&
       other.canPublish == canPublish &&
+      other.canPublishData == canPublishData &&
+      other.canSubscribe == canSubscribe &&
+      _listEquals(other.publishSources, publishSources) &&
       identical(other.cameraTrack, cameraTrack) &&
       identical(other.screenShareTrack, screenShareTrack) &&
       _mapEquals(other.attributes, attributes);
@@ -116,6 +139,14 @@ class LiveParticipant {
   @override
   String toString() =>
       'LiveParticipant($identity${isLocal ? ', local' : ''}, mic: $microphoneEnabled, camera: $cameraEnabled, speaking: $isSpeaking)';
+}
+
+bool _listEquals(List<String> a, List<String> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
 }
 
 bool _mapEquals(Map<String, String> a, Map<String, String> b) {

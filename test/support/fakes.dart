@@ -87,3 +87,76 @@ DataReceived callMessage(Map<String, Object?> message) =>
     DataReceived(data: utf8.encode(jsonEncode(message)), topic: callTopic);
 
 Future<void> settle() => Future<void>.delayed(Duration.zero);
+
+/// A room for the UI kits: participants, connection and events the test
+/// drives, plus data messages it records.
+class KitRoom {
+  KitRoom(this.people) {
+    room = fakeRoom(events, participants: participantsController, current: () => people, connection: connection);
+    when(() => room.localParticipant).thenAnswer((_) => people.where((p) => p.isLocal).firstOrNull);
+    when(
+      () => room.sendData(
+        any(),
+        topic: any(named: 'topic'),
+        identities: any(named: 'identities'),
+        reliable: any(named: 'reliable'),
+      ),
+    ).thenAnswer(
+      (i) async =>
+          sent.add((i.namedArguments[#topic] as String?, utf8.decode(i.positionalArguments.first as List<int>))),
+    );
+    when(() => room.setScreenShare(any())).thenAnswer((_) async {});
+  }
+
+  final events = StreamController<LiveEvent>.broadcast();
+  final participantsController = StreamController<List<LiveParticipant>>.broadcast();
+  final connection = StreamController<LiveConnectionState>.broadcast();
+  final sent = <(String?, String)>[];
+  late final MockRoom room;
+  List<LiveParticipant> people;
+
+  /// Replaces everyone and tells the room.
+  void set(List<LiveParticipant> next) {
+    people = next;
+    participantsController.add(next);
+  }
+
+  /// Changes one person.
+  void update(String identity, LiveParticipant Function(LiveParticipant p) change) =>
+      set([for (final p in people) p.identity == identity ? change(p) : p]);
+
+  /// A data message from someone.
+  void data(String topic, Map<String, Object?> message, {String? from}) =>
+      events.add(DataReceived(data: utf8.encode(jsonEncode(message)), topic: topic, fromIdentity: from));
+}
+
+/// A participant with stage attributes and permissions, for tests.
+LiveParticipant person(
+  String identity, {
+  String? name,
+  String? role,
+  bool local = false,
+  String? stage,
+  int? seat,
+  String? hand,
+  bool mic = false,
+  bool camera = false,
+  bool screen = false,
+  bool speaking = false,
+  bool canPublish = false,
+  bool canPublishData = true,
+  List<String> sources = const [],
+}) => LiveParticipant(
+  identity: identity,
+  name: name ?? identity,
+  role: role,
+  isLocal: local,
+  microphoneEnabled: mic,
+  cameraEnabled: camera,
+  screenShareEnabled: screen,
+  isSpeaking: speaking,
+  canPublish: canPublish,
+  canPublishData: canPublishData,
+  publishSources: sources,
+  attributes: {'role': ?role, 'stage': ?stage, if (seat != null) 'seat': '$seat', 'hand': ?hand},
+);

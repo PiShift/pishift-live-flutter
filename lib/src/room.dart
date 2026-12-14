@@ -149,6 +149,15 @@ class PiShiftRoom {
     _syncLocal();
   }
 
+  /// Shares the screen, or stops. Needs the platform setup for screen
+  /// capture (a broadcast extension on iOS, a foreground service on Android).
+  /// Throws [PublishNotAllowedException] when the role cannot share.
+  Future<void> setScreenShare(bool enabled) async {
+    if (enabled && _room != null && !_canPublish) throw const PublishNotAllowedException();
+    await _requireRoom().localParticipant?.setScreenShareEnabled(enabled);
+    _syncLocal();
+  }
+
   /// Switches between the front and back camera.
   Future<void> switchCamera() async {
     final track = _localCameraTrack();
@@ -263,6 +272,9 @@ class PiShiftRoom {
       cameraEnabled: p.isCameraEnabled(),
       screenShareEnabled: p.isScreenShareEnabled(),
       canPublish: p.permissions.canPublish,
+      canPublishData: p.permissions.canPublishData,
+      canSubscribe: p.permissions.canSubscribe,
+      publishSources: [for (final s in p.permissions.canPublishSources) s.name.toLowerCase()],
       connectionQuality: switch (p.connectionQuality) {
         lk.ConnectionQuality.poor => LiveConnectionQuality.poor,
         lk.ConnectionQuality.good => LiveConnectionQuality.good,
