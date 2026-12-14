@@ -1,3 +1,14 @@
+## 1.3.0
+
+- Stage: `PiShiftStage` follows the room's stage as streams (`handRaised`, `invitation`, `onStage`, `seat`, `hands`, `states` with `StageState`) from the participant attributes PiShift Live sets and `pishift.stage` messages, and raises or lowers your hand, answers invitations and leaves the stage with your participant token. Refusals throw `StageException` with the API's code.
+- Chat: `PiShiftChat` over the room's data messages (topic `pishift.chat`), with an `onMessage` hook to hide or change messages.
+- Live streaming kit: `PiShiftLiveScreen`. The host's camera, mute, flip, viewer count, requests to join and end; viewers watch, chat and ask to join; co-hosts show next to the host. Host buttons are callbacks for your backend (`PiShiftLiveHostActions`).
+- Audio room kit: `PiShiftAudioRoomScreen`. Seats with speaking rings, muted, invited, empty and locked seats; listeners and raised hands; the host's seat menu (bring up, move back, mute, lock) through `PiShiftAudioRoomHostActions`; leave quietly.
+- Meeting kit: `PiShiftMeetingPreJoin` (camera preview, microphone, camera, name) and `PiShiftMeetingScreen` (lobby until admitted, grid and speaker views, shared screen full view, participants panel with admit, deny, mute, remove and mute everyone through `PiShiftMeetingHostActions`, a notice when the host mutes you).
+- All kits: `PiShiftKitTheme` (a theme extension), English and Arabic texts (`PiShiftLiveTexts`, `PiShiftAudioRoomTexts`, `PiShiftMeetingTexts`), right to left, small phones and large text.
+- `LiveParticipant.canPublishData`, `canSubscribe`, `publishSources` and `mayPublish(source)`; `PiShiftRoom.setScreenShare`.
+- The example app opens the three kits with a pasted URL and token or a backend join URL.
+
 ## 1.2.1
 
 - iOS: a call you placed no longer ends the moment the other side answers. Marking the outgoing call connected made the CallKit plugin report an "answer", which the SDK treated as an unknown incoming call and ended.

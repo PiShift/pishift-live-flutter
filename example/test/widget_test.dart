@@ -25,4 +25,19 @@ void main() {
     expect(find.text('Amina · host'), findsOneWidget);
     expect(find.byIcon(Icons.mic_off), findsOneWidget);
   });
+
+  testWidgets('the kits can be picked; they take a backend join URL', (tester) async {
+    await tester.pumpWidget(const ExampleApp());
+    expect(find.byKey(const Key('backend')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('mode')));
+    await tester.pumpAndSettle();
+    expect(find.text('Live stream kit'), findsOneWidget);
+    expect(find.text('Audio room kit'), findsOneWidget);
+    await tester.tap(find.text('Meeting kit').last);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('backend')), findsOneWidget);
+    expect(find.text('Open'), findsOneWidget);
+  });
 }

@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:pishift_live/pishift_live.dart';
 
+import 'kits.dart';
+
 /// Example: paste the `url` and `token` your backend got from PiShift Live's
 /// POST /api/v1/tokens, or pass them at build time:
 ///
@@ -12,6 +14,11 @@ import 'package:pishift_live/pishift_live.dart';
 /// For a call, start it from your backend (POST /api/v1/calls), turn on
 /// "Join as a call" and paste the caller's join `url` and `token` with the call
 /// id (or pass --dart-define=PISHIFT_CALL_ID=… --dart-define=PISHIFT_CALLEE=…).
+///
+/// For the live, audio room and meeting kits, pick one under "Open as" and
+/// paste the `join` your backend got (POST /api/v1/lives/{id}/join,
+/// /audio-rooms/{id}/join or /meetings/{id}/join), or give the URL of your
+/// backend that answers that join (--dart-define=PISHIFT_BACKEND=…).
 void main() => runApp(const ExampleApp());
 
 const _defaultUrl = String.fromEnvironment('PISHIFT_URL');
@@ -19,6 +26,7 @@ const _defaultToken = String.fromEnvironment('PISHIFT_TOKEN');
 const _defaultApi = String.fromEnvironment('PISHIFT_API', defaultValue: 'https://api.live.pishift.co');
 const _defaultCallId = String.fromEnvironment('PISHIFT_CALL_ID');
 const _defaultCallee = String.fromEnvironment('PISHIFT_CALLEE');
+const _defaultBackend = String.fromEnvironment('PISHIFT_BACKEND');
 
 class ExampleApp extends StatelessWidget {
   const ExampleApp({super.key});
@@ -48,7 +56,9 @@ class _JoinScreenState extends State<JoinScreen> {
   bool _camera = true;
   final _callId = TextEditingController(text: _defaultCallId);
   final _callee = TextEditingController(text: _defaultCallee);
-  bool _asCall = _defaultCallId != '';
+  final _backend = TextEditingController(text: _defaultBackend);
+  late KitMode _mode = _defaultCallId != '' ? KitMode.call : KitMode.room;
+  bool get _asCall => _mode == KitMode.call;
   bool _arabic = false;
   bool _joining = false;
   String? _error;
@@ -84,6 +94,37 @@ class _JoinScreenState extends State<JoinScreen> {
       await call.hangUp();
     } catch (e) {
       if (mounted) setState(() => _error = 'Could not place the call: $e');
+    } finally {
+      if (mounted) setState(() => _joining = false);
+    }
+  }
+
+  Future<void> _openKit() async {
+    setState(() {
+      _joining = true;
+      _error = null;
+    });
+    final api = Uri.parse(_api.text.trim());
+    Future<JoinInfo> join([String? name]) =>
+        fetchJoin(backendUrl: _backend.text.trim(), url: _url.text.trim(), token: _token.text.trim(), name: name);
+    try {
+      if (_mode == KitMode.meeting) {
+        await openMeetingKit(context, join: join, apiUrl: api, arabic: _arabic);
+      } else {
+        final way = await join();
+        if (!mounted) return;
+        await openStageKit(
+          context,
+          mode: _mode,
+          join: way,
+          apiUrl: api,
+          microphone: _microphone,
+          camera: _camera,
+          arabic: _arabic,
+        );
+      }
+    } catch (e) {
+      if (mounted) setState(() => _error = 'Could not open: $e');
     } finally {
       if (mounted) setState(() => _joining = false);
     }
@@ -148,12 +189,18 @@ class _JoinScreenState extends State<JoinScreen> {
             onChanged: (v) => setState(() => _microphone = v),
           ),
           SwitchListTile(title: const Text('Camera on'), value: _camera, onChanged: (v) => setState(() => _camera = v)),
-          SwitchListTile(
-            key: const Key('as-call'),
-            title: const Text('Join as a call'),
-            subtitle: const Text('Ringing, in-call and ended screens (camera on: video call)'),
-            value: _asCall,
-            onChanged: (v) => setState(() => _asCall = v),
+          DropdownButtonFormField<KitMode>(
+            key: const Key('mode'),
+            initialValue: _mode,
+            decoration: const InputDecoration(labelText: 'Open as'),
+            items: const [
+              DropdownMenuItem(value: KitMode.room, child: Text('Room')),
+              DropdownMenuItem(value: KitMode.call, child: Text('Call')),
+              DropdownMenuItem(value: KitMode.live, child: Text('Live stream kit')),
+              DropdownMenuItem(value: KitMode.audioRoom, child: Text('Audio room kit')),
+              DropdownMenuItem(value: KitMode.meeting, child: Text('Meeting kit')),
+            ],
+            onChanged: (v) => setState(() => _mode = v ?? KitMode.room),
           ),
           if (_asCall) ...[
             TextField(
@@ -165,12 +212,22 @@ class _JoinScreenState extends State<JoinScreen> {
               controller: _callee,
               decoration: const InputDecoration(labelText: 'Who you are calling'),
             ),
+          ],
+          if (_mode.index >= KitMode.live.index)
+            TextField(
+              key: const Key('backend'),
+              controller: _backend,
+              decoration: const InputDecoration(
+                labelText: 'Backend join URL (optional)',
+                helperText: 'Answers PiShift Live\'s join JSON; else the URL and token above are used',
+              ),
+            ),
+          if (_mode != KitMode.room)
             SwitchListTile(
               title: const Text('Arabic (right to left)'),
               value: _arabic,
               onChanged: (v) => setState(() => _arabic = v),
             ),
-          ],
           if (_error != null)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
@@ -179,11 +236,19 @@ class _JoinScreenState extends State<JoinScreen> {
           const SizedBox(height: 8),
           FilledButton.icon(
             key: const Key('join'),
-            onPressed: _joining ? null : (_asCall ? _placeCall : _join),
+            onPressed: _joining ? null : (_asCall ? _placeCall : (_mode == KitMode.room ? _join : _openKit)),
             icon: _joining
                 ? const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2))
                 : const Icon(Icons.login),
-            label: Text(_joining ? 'Joining…' : (_asCall ? 'Place call' : 'Join room')),
+            label: Text(
+              _joining
+                  ? 'Joining…'
+                  : switch (_mode) {
+                      KitMode.room => 'Join room',
+                      KitMode.call => 'Place call',
+                      _ => 'Open',
+                    },
+            ),
           ),
         ],
       ),
