@@ -339,9 +339,41 @@ PiShiftMeetingPreJoin(
 
 The pieces (`KitControl`, `KitVideoTile`, `KitAvatar`, `KitBanner`, `StageRequestList`, `LiveChatPanel`, …) are public to build your own screens.
 
+## Voice agents
+
+`PiShiftAgentStatus` shows what the room's voice agent is doing (on its way, listening, thinking, speaking), and `PiShiftCaptions` shows what both sides say as they say it:
+
+```dart
+final room = PiShiftRoom();
+await room.join(url, token, microphone: true); // a token made with "agent": "support"
+
+Column(
+  children: [
+    PiShiftAgentStatus(room: room),
+    Expanded(child: PiShiftCaptions(room: room)),
+  ],
+);
+```
+
+Both follow `PiShiftKitTheme`, are in Arabic in Arabic apps and English otherwise, and take other words with `texts: PiShiftAgentTexts(…)`. An Arabic sentence reads right to left in an English app too.
+
+To draw your own:
+
+```dart
+room.agent?.agentState; // LiveAgentState.listening, or null when no agent is in the room
+room.participants.listen((_) => setState(() {})); // tells you when it changes
+room.captions.listen((captions) {
+  for (final c in captions) {
+    print('${c.isLocal ? 'You' : c.identity}: ${c.text}');
+  }
+});
+```
+
+A caption keeps its `id` while its text grows, and `isFinal` says it is complete. The room keeps the last 200 in memory until you leave; nothing is stored.
+
 ## Example
 
-`example/` is a small app: join with a URL and token, see everyone, and use mute, camera, flip, speaker and leave. "Open as" also places a call, or opens the live, audio room or meeting kit, with the pasted `url` and `token` or a backend URL that answers your join (it is sent `{"name": …}` and may answer `{url, token}` or `{join: {url, token}}`). The kits' host buttons only show what your backend would call.
+`example/` is a small app: join with a URL and token, see everyone, and use mute, camera, flip, speaker and leave. "Open as" also places a call, talks to a voice agent, or opens the live, audio room or meeting kit, with the pasted `url` and `token` or a backend URL that answers your join (it is sent `{"name": …}` and may answer `{url, token}` or `{join: {url, token}}`). The kits' host buttons only show what your backend would call.
 
 ```bash
 cd example

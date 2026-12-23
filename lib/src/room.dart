@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 import 'package:livekit_client/livekit_client.dart' as lk;
 
+import 'agent/captions.dart';
 import 'models.dart';
 import 'quality.dart';
 import 'room_store.dart';
@@ -40,6 +42,8 @@ class PiShiftRoom {
   final http.Client? _httpClient;
   final lk.RoomOptions _roomOptions;
   final RoomStore _store = RoomStore();
+  final CaptionLog _captionLog = CaptionLog();
+  final _captionsController = StreamController<List<LiveCaption>>.broadcast();
   final QualityStatsParser _parser = QualityStatsParser();
 
   lk.Room? _room;
@@ -61,6 +65,14 @@ class PiShiftRoom {
   /// Joins, leaves, media changes, reconnects, data messages.
   Stream<LiveEvent> get events => _store.events;
 
+  /// What a voice agent in the room and the person it talks to said, oldest
+  /// first. Emits as the words come; empty in rooms without an agent.
+  Stream<List<LiveCaption>> get captions => _captionsController.stream;
+  List<LiveCaption> get currentCaptions => _captionLog.captions;
+
+  /// The room's voice agent, if one is in it.
+  LiveParticipant? get agent => _store.participants.where((p) => p.isAgent).firstOrNull;
+
   List<LiveParticipant> get currentParticipants => _store.participants;
   LiveConnectionState get currentConnectionState => _store.connectionState;
   LiveParticipant? get localParticipant => _store.participants.where((p) => p.isLocal).firstOrNull;
@@ -74,11 +86,13 @@ class PiShiftRoom {
     _leaving = false;
     _store.reset();
     _parser.reset();
+    _captionLog.clear();
     _store.setConnectionState(LiveConnectionState.connecting);
 
     final room = lk.Room(roomOptions: _roomOptions);
     _room = room;
     _listener = room.createListener()..listen(_onEvent);
+    room.registerTextStreamHandler(captionTopic, _onCaption);
 
     try {
       await room.connect(url, token, connectOptions: const lk.ConnectOptions(autoSubscribe: true));
@@ -187,6 +201,7 @@ class PiShiftRoom {
   Future<void> dispose() async {
     await leave();
     await _store.dispose();
+    await _captionsController.close();
   }
 
   lk.Room _requireRoom() => _room ?? (throw StateError('Not in a room: call join() first.'));
@@ -240,6 +255,37 @@ class PiShiftRoom {
     }
   }
 
+  void _onCaption(lk.TextStreamReader reader, String identity) {
+    final info = reader.info;
+    if (info == null) return;
+    final segment = info.attributes['lk.segment_id'] ?? info.id;
+
+    reader.listen(
+      (chunk) {
+        _captionLog.add(
+          segment: segment,
+          stream: info.id,
+          identity: identity,
+          text: utf8.decode(chunk.content, allowMalformed: true),
+          isLocal: identity == _room?.localParticipant?.identity,
+        );
+        _publishCaptions();
+      },
+      // Known only at the end for an agent, whose words come as they are spoken
+      onDone: () {
+        if (reader.info?.attributes['lk.transcription_final'] == 'true' && _captionLog.finish(segment, identity)) {
+          _publishCaptions();
+        }
+      },
+      // A stream cut off by a lost connection: what came stays
+      onError: (Object _) {},
+    );
+  }
+
+  void _publishCaptions() {
+    if (!_captionsController.isClosed) _captionsController.add(_captionLog.captions);
+  }
+
   void _syncLocal() {
     final local = _room?.localParticipant;
     if (local != null) _store.upsert(_snapshot(local), announce: false);
@@ -266,6 +312,7 @@ class PiShiftRoom {
       name: p.name,
       role: attributes['role'],
       isLocal: p is lk.LocalParticipant,
+      isAgent: p.kind == lk.ParticipantKind.AGENT,
       isSpeaking: p.isSpeaking,
       audioLevel: p.audioLevel,
       microphoneEnabled: p.isMicrophoneEnabled(),

@@ -15,6 +15,9 @@ import 'kits.dart';
 /// "Join as a call" and paste the caller's join `url` and `token` with the call
 /// id (or pass --dart-define=PISHIFT_CALL_ID=… --dart-define=PISHIFT_CALLEE=…).
 ///
+/// For a voice agent, ask for the token with `"agent": "support"` and pick
+/// "Voice agent" under "Open as".
+///
 /// For the live, audio room and meeting kits, pick one under "Open as" and
 /// paste the `join` your backend got (POST /api/v1/lives/{id}/join,
 /// /audio-rooms/{id}/join or /meetings/{id}/join), or give the URL of your
@@ -113,6 +116,9 @@ class _JoinScreenState extends State<JoinScreen> {
       } else {
         final way = await join();
         if (!mounted) return;
+        if (_mode == KitMode.agent) {
+          return await openAgent(context, join: way, apiUrl: api, microphone: _microphone, arabic: _arabic);
+        }
         await openStageKit(
           context,
           mode: _mode,
@@ -199,6 +205,7 @@ class _JoinScreenState extends State<JoinScreen> {
               DropdownMenuItem(value: KitMode.live, child: Text('Live stream kit')),
               DropdownMenuItem(value: KitMode.audioRoom, child: Text('Audio room kit')),
               DropdownMenuItem(value: KitMode.meeting, child: Text('Meeting kit')),
+              DropdownMenuItem(value: KitMode.agent, child: Text('Voice agent')),
             ],
             onChanged: (v) => setState(() => _mode = v ?? KitMode.room),
           ),

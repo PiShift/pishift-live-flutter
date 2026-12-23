@@ -5,7 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:pishift_live/pishift_live.dart';
 
 /// Which ready-made screen the example opens.
-enum KitMode { room, call, live, audioRoom, meeting }
+enum KitMode { room, call, live, audioRoom, meeting, agent }
 
 /// A way in: the `url` and `token` your backend got from PiShift Live.
 typedef JoinInfo = ({String url, String token});
@@ -154,4 +154,79 @@ Future<void> openMeetingKit(
       ),
     ),
   );
+}
+
+/// A conversation with a voice agent: what it is doing, live captions, and
+/// your microphone. The token was made with `"agent": "support"`.
+Future<void> openAgent(
+  BuildContext context, {
+  required JoinInfo join,
+  required Uri apiUrl,
+  required bool microphone,
+  required bool arabic,
+}) async {
+  final room = PiShiftRoom(apiUrl: apiUrl);
+  await room.join(join.url, join.token, microphone: microphone);
+  if (!context.mounted) return room.dispose();
+  await Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (context) => Directionality(
+        textDirection: arabic ? TextDirection.rtl : TextDirection.ltr,
+        child: AgentScreen(room: room, texts: arabic ? PiShiftAgentTexts.arabic : const PiShiftAgentTexts()),
+      ),
+    ),
+  );
+  await room.dispose();
+}
+
+class AgentScreen extends StatelessWidget {
+  const AgentScreen({super.key, required this.room, required this.texts});
+
+  final PiShiftRoom room;
+  final PiShiftAgentTexts texts;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = PiShiftKitTheme.of(context);
+    return KitScaffold(
+      theme: theme,
+      child: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: PiShiftAgentStatus(room: room, texts: texts),
+            ),
+            Expanded(
+              child: PiShiftCaptions(room: room, texts: texts),
+            ),
+            StreamBuilder<List<LiveParticipant>>(
+              stream: room.participants,
+              builder: (context, _) {
+                final muted = room.localParticipant?.isMuted ?? true;
+                return KitControlBar(
+                  children: [
+                    KitControl(
+                      icon: muted ? Icons.mic_off : Icons.mic,
+                      label: muted ? 'Unmute' : 'Mute',
+                      active: muted,
+                      theme: theme,
+                      onPressed: () => room.setMicrophone(muted),
+                    ),
+                    KitControl(
+                      icon: Icons.call_end,
+                      label: 'End',
+                      danger: true,
+                      theme: theme,
+                      onPressed: () => Navigator.of(context).maybePop(),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

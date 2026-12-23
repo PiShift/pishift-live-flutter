@@ -58,6 +58,7 @@ MockRoom fakeRoom(
   StreamController<List<LiveParticipant>>? participants,
   List<LiveParticipant> Function()? current,
   StreamController<LiveConnectionState>? connection,
+  StreamController<List<LiveCaption>>? captions,
 }) {
   final room = MockRoom();
   var speaker = false;
@@ -79,6 +80,8 @@ MockRoom fakeRoom(
   when(() => room.participants).thenAnswer((_) => (participants ?? StreamController<List<LiveParticipant>>()).stream);
   when(() => room.currentParticipants).thenAnswer((_) => current?.call() ?? const []);
   when(() => room.connectionState).thenAnswer((_) => (connection ?? StreamController<LiveConnectionState>()).stream);
+  when(() => room.captions).thenAnswer((_) => (captions ?? StreamController<List<LiveCaption>>()).stream);
+  when(() => room.currentCaptions).thenReturn(const []);
   when(() => room.currentConnectionState).thenReturn(LiveConnectionState.connected);
   return room;
 }
@@ -92,7 +95,13 @@ Future<void> settle() => Future<void>.delayed(Duration.zero);
 /// drives, plus data messages it records.
 class KitRoom {
   KitRoom(this.people) {
-    room = fakeRoom(events, participants: participantsController, current: () => people, connection: connection);
+    room = fakeRoom(
+      events,
+      participants: participantsController,
+      current: () => people,
+      connection: connection,
+      captions: captions,
+    );
     when(() => room.localParticipant).thenAnswer((_) => people.where((p) => p.isLocal).firstOrNull);
     when(
       () => room.sendData(
@@ -111,6 +120,7 @@ class KitRoom {
   final events = StreamController<LiveEvent>.broadcast();
   final participantsController = StreamController<List<LiveParticipant>>.broadcast();
   final connection = StreamController<LiveConnectionState>.broadcast();
+  final captions = StreamController<List<LiveCaption>>.broadcast();
   final sent = <(String?, String)>[];
   late final MockRoom room;
   List<LiveParticipant> people;

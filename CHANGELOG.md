@@ -1,3 +1,9 @@
+## 1.4.0
+
+- Voice agents: `PiShiftAgentStatus` shows what the room's agent is doing and `PiShiftCaptions` shows live captions of both sides, in the kits' theme, in English and Arabic (`PiShiftAgentTexts`).
+- `PiShiftRoom.agent`, `captions` and `currentCaptions` (`LiveCaption`); `LiveParticipant.isAgent` and `agentState`.
+- The example app talks to a voice agent ("Open as").
+
 ## 1.3.0
 
 - Stage: `PiShiftStage` follows the room's stage as streams (`handRaised`, `invitation`, `onStage`, `seat`, `hands`, `states` with `StageState`) from the participant attributes PiShift Live sets and `pishift.stage` messages, and raises or lowers your hand, answers invitations and leaves the stage with your participant token. Refusals throw `StageException` with the API's code.

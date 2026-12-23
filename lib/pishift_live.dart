@@ -6,6 +6,9 @@
 /// [PiShiftAudioRoomScreen] (audio rooms) and [PiShiftMeetingScreen]
 /// (meetings), on top of [PiShiftStage] and [PiShiftChat].
 ///
+/// A conversation with a voice agent: [PiShiftAgentStatus] and
+/// [PiShiftCaptions], or [PiShiftRoom.agent] and [PiShiftRoom.captions].
+///
 /// Calls ring with the phone's own call screen (CallKit, Android's full-screen
 /// call notification) through [PiShiftCalls].
 library;
@@ -13,6 +16,9 @@ library;
 export 'package:livekit_client/livekit_client.dart'
     show VideoTrackRenderer, VideoTrack, VideoViewFit, VideoViewMirrorMode;
 
+export 'src/agent/agent_texts.dart';
+export 'src/agent/agent_widgets.dart';
+export 'src/agent/captions.dart' show LiveCaption;
 export 'src/calls/call.dart';
 export 'src/chat.dart';
 export 'src/calls/call_push.dart';
