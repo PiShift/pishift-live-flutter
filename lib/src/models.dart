@@ -14,6 +14,17 @@ enum LiveConnectionState {
 /// LiveKit's own estimate of a participant's connection.
 enum LiveConnectionQuality { unknown, poor, good, excellent, lost }
 
+/// What a voice agent is doing.
+enum LiveAgentState {
+  /// In the room, not ready yet.
+  joining,
+  listening,
+
+  /// Working out its answer.
+  thinking,
+  speaking,
+}
+
 /// Someone in the room, as a plain immutable value.
 @immutable
 class LiveParticipant {
@@ -22,6 +33,7 @@ class LiveParticipant {
     this.name = '',
     this.role,
     this.isLocal = false,
+    this.isAgent = false,
     this.isSpeaking = false,
     this.audioLevel = 0,
     this.microphoneEnabled = false,
@@ -43,6 +55,9 @@ class LiveParticipant {
   /// The project role in the token (`host`, `viewer`, …).
   final String? role;
   final bool isLocal;
+
+  /// A voice agent, not a person. LiveKit says so; a participant can't claim it.
+  final bool isAgent;
   final bool isSpeaking;
 
   /// 0.0–1.0.
@@ -76,6 +91,16 @@ class LiveParticipant {
 
   bool get isMuted => !microphoneEnabled;
 
+  /// What the agent is doing; null for people.
+  LiveAgentState? get agentState => !isAgent
+      ? null
+      : switch (attributes['lk.agent.state']) {
+          'listening' || 'idle' => LiveAgentState.listening,
+          'thinking' => LiveAgentState.thinking,
+          'speaking' => LiveAgentState.speaking,
+          _ => LiveAgentState.joining,
+        };
+
   /// Whether they may publish [source] (`camera`, `microphone`, `screen_share`).
   bool mayPublish(String source) => canPublish && (publishSources.isEmpty || publishSources.contains(source));
 
@@ -84,6 +109,7 @@ class LiveParticipant {
     name: name,
     role: role,
     isLocal: isLocal,
+    isAgent: isAgent,
     isSpeaking: isSpeaking ?? this.isSpeaking,
     audioLevel: audioLevel ?? this.audioLevel,
     microphoneEnabled: microphoneEnabled,
@@ -107,6 +133,7 @@ class LiveParticipant {
       other.name == name &&
       other.role == role &&
       other.isLocal == isLocal &&
+      other.isAgent == isAgent &&
       other.isSpeaking == isSpeaking &&
       other.microphoneEnabled == microphoneEnabled &&
       other.cameraEnabled == cameraEnabled &&
